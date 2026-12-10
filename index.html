@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DarkWebScan — Breach &amp; Leak-Site Intelligence</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-alt: #1c222b;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --red: #f85149;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+  }
+  .pill.up { color: var(--green); border-color: rgba(63,185,80,0.4); }
+  .pill.down { color: var(--red); border-color: rgba(248,81,73,0.4); }
+  .pill.unknown { color: var(--muted); }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 18px 20px 36px; }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .kpi .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .kpi .val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 10px 16px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  input[type="text"], select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  input[type="text"] { min-width: 220px; flex: 1; }
+  button.btn {
+    background: #238636;
+    color: #fff;
+    border: 1px solid rgba(240,246,252,0.1);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.btn:hover { background: #2ea043; }
+  button.btn.secondary { background: var(--panel-alt); color: var(--text); border-color: var(--border); }
+  button.btn.secondary:hover { background: #262c36; }
+  button.btn.small { padding: 4px 8px; font-size: 11px; }
+  button.btn:disabled { opacity: 0.45; cursor: default; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; white-space: nowrap; }
+  tr:hover td { background: rgba(88,166,255,0.04); }
+  .mono { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .muted { color: var(--muted); }
+  .note-cell { max-width: 360px; color: var(--muted); font-size: 12px; }
+  .hidden { display: none; }
+  .meta-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  footer {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 20px 28px;
+    color: var(--muted);
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--panel-alt);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    z-index: 100;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>DarkWebScan</h1>
+    <span id="updated-badge" class="pill unknown">Loading snapshot...</span>
+  </div>
+  <div class="muted" style="font-size:12px;">
+    Read-only intelligence feed · Liveness shown only with probe date
+  </div>
+</header>
+
+<main>
+  <section class="kpis">
+    <div class="kpi"><div class="label">Indexed Victims</div><div class="val" id="kpi-victims">-</div><div class="sub" id="kpi-sources">-</div></div>
+    <div class="kpi"><div class="label">Onions Up</div><div class="val" id="kpi-onions-up">-</div><div class="sub" id="kpi-onions-total">-</div></div>
+    <div class="kpi"><div class="label">Tracked Groups</div><div class="val" id="kpi-groups">-</div><div class="sub" id="kpi-groups-active">-</div></div>
+    <div class="kpi"><div class="label">Status Flips Logged</div><div class="val" id="kpi-flips">-</div><div class="sub">up/down churn history</div></div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="victims">Victims &amp; Search</button>
+    <button class="tab-btn" data-tab="onions">Onion Catalogue</button>
+    <button class="tab-btn" data-tab="groups">Ransomware Groups</button>
+  </nav>
+
+  <!-- TAB 1: VICTIMS -->
+  <section id="tab-victims" class="tab-pane">
+    <div class="panel">
+      <div class="controls">
+        <input type="text" id="v-q" placeholder="Search victims, domains, sectors, notes (e.g. bank, credit union, insurance)...">
+        <select id="v-sector"><option value="">All sectors</option></select>
+        <select id="v-source"><option value="">All sources</option></select>
+        <select id="v-group"><option value="">All groups</option></select>
+        <button class="btn secondary" id="v-export-btn">Export CSV</button>
+      </div>
+      <div class="meta-bar">
+        <span id="v-meta">Loading...</span>
+        <div>
+          <button class="btn secondary small" id="v-prev">Prev</button>
+          <button class="btn secondary small" id="v-next">Next</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Victim / Breach</th>
+              <th>Group</th>
+              <th>Sector</th>
+              <th>Size</th>
+              <th>Source</th>
+              <th>Note / Link</th>
+            </tr>
+          </thead>
+          <tbody id="v-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: ONIONS -->
+  <section id="tab-onions" class="tab-pane hidden">
+    <div class="panel">
+      <div class="controls">
+        <input type="text" id="o-q" placeholder="Filter by operator or .onion address...">
+        <select id="o-status">
+          <option value="">All statuses</option>
+          <option value="up">up (probed live)</option>
+          <option value="down">down</option>
+          <option value="unknown">unknown (never probed)</option>
+        </select>
+      </div>
+      <div class="meta-bar">
+        <span id="o-meta">-</span>
+        <div>
+          <button class="btn secondary small" id="o-prev">Prev</button>
+          <button class="btn secondary small" id="o-next">Next</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Probe Date</th>
+              <th>Operator</th>
+              <th>Kind</th>
+              <th>Onion URL</th>
+              <th>Copy</th>
+            </tr>
+          </thead>
+          <tbody id="o-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h3 style="margin:0 0 10px;font-size:15px;">Recent Site-Status Transitions</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Recorded</th><th>Operator</th><th>Transition</th><th>Probe Date</th><th>Onion URL</th></tr>
+          </thead>
+          <tbody id="oc-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: GROUPS -->
+  <section id="tab-groups" class="tab-pane hidden">
+    <div class="panel">
+      <div class="controls">
+        <input type="text" id="g-q" placeholder="Search ransomware group...">
+        <label style="color:var(--muted);font-size:13px;"><input type="checkbox" id="g-active"> Active only</label>
+      </div>
+      <div class="meta-bar">
+        <span id="g-meta">-</span>
+        <div>
+          <button class="btn secondary small" id="g-prev">Prev</button>
+          <button class="btn secondary small" id="g-next">Next</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Title</th>
+              <th>Active</th>
+              <th>Victims</th>
+              <th>Mirrors Up</th>
+              <th>First Seen</th>
+              <th>Last Seen</th>
+            </tr>
+          </thead>
+          <tbody id="g-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div>Data attribution: ThreatCluster (TLP:CLEAR), ransomware.live v2, XposedOrNot, and direct leak-site metadata probes.</div>
+  <div>Metadata only — no stolen files are hosted or linked.</div>
+</footer>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(function() {
+  "use strict";
+
+  const DB = { stats: null, victims: [], onions: [], changes: [], groups: [] };
+  const state = {
+    vOffset: 0, vLimit: 50, vFiltered: [],
+    oOffset: 0, oLimit: 100, oFiltered: [],
+    gOffset: 0, gLimit: 100, gFiltered: [],
+    toastTimer: null,
+  };
+
+  function el(tag, attrs, content) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === "class") node.className = v;
+        else node.setAttribute(k, v);
+      }
+    }
+    if (content instanceof Node) node.appendChild(content);
+    else if (content !== undefined && content !== null) node.textContent = String(content);
+    return node;
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => t.classList.add("hidden"), 3000);
+  }
+
+  function statusPill(status) {
+    const s = (status || "unknown").toLowerCase();
+    const cls = s === "up" ? "up" : s === "down" ? "down" : "unknown";
+    return el("span", { class: "pill " + cls }, s);
+  }
+
+  function copyBtn(text, label) {
+    const b = el("button", { class: "btn secondary small" }, label || "Copy");
+    b.addEventListener("click", () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast("Copied to clipboard"))
+          .catch(() => showToast("Clipboard unavailable — select and copy manually"));
+      } else {
+        showToast("Clipboard unavailable — select and copy manually");
+      }
+    });
+    return b;
+  }
+
+  function csvSafeCell(v) {
+    const s = v === null || v === undefined ? "" : String(v);
+    if (!s || s === "-") return s;
+    const trimmed = s.replace(/^[ \t\r\n]+/, "");
+    if (s[0] === "\t" || s[0] === "\r" || /^[=+\-@]/.test(trimmed)) return "'" + s;
+    return s;
+  }
+
+  function csvQuote(v) {
+    const s = csvSafeCell(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  async function fetchJson(path) {
+    const r = await fetch(path, { cache: "no-cache" });
+    if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+    return r.json();
+  }
+
+  function populateSelect(id, placeholder, values) {
+    const sel = document.getElementById(id);
+    clear(sel);
+    sel.appendChild(el("option", { value: "" }, placeholder));
+    for (const v of values) sel.appendChild(el("option", { value: v }, v));
+  }
+
+  // ── Tabs ───────────────────────────────────────────────────────────────
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.add("hidden"));
+      btn.classList.add("active");
+      const tab = btn.dataset.tab;
+      document.getElementById("tab-" + tab).classList.remove("hidden");
+      if (tab === "onions") { renderOnions(); renderChanges(); }
+      if (tab === "groups") renderGroups();
+    });
+  });
+
+  function debounce(fn, ms) {
+    let t = null;
+    return function() {
+      if (t) clearTimeout(t);
+      t = setTimeout(fn, ms);
+    };
+  }
+
+  // ── Victims ────────────────────────────────────────────────────────────
+  function filterVictims() {
+    const q = document.getElementById("v-q").value.trim().toLowerCase();
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const sector = document.getElementById("v-sector").value.toLowerCase();
+    const source = document.getElementById("v-source").value;
+    const group = document.getElementById("v-group").value.toLowerCase();
+
+    state.vFiltered = DB.victims.filter(r => {
+      if (source && r.source !== source) return false;
+      if (sector && (r.sector || "").toLowerCase() !== sector) return false;
+      if (group && (r.group_name || "").toLowerCase() !== group) return false;
+      if (tokens.length) {
+        const hay = [r.title, r.group_name, r.sector, r.country, r.domain, r.note, r.url]
+          .map(x => x || "").join(" ").toLowerCase();
+        for (const t of tokens) if (hay.indexOf(t) === -1) return false;
+      }
+      return true;
+    });
+    state.vOffset = 0;
+    renderVictims();
+  }
+
+  function renderVictims() {
+    const tbody = document.getElementById("v-tbody");
+    clear(tbody);
+    const total = state.vFiltered.length;
+    const page = state.vFiltered.slice(state.vOffset, state.vOffset + state.vLimit);
+    const start = total === 0 ? 0 : state.vOffset + 1;
+    const end = Math.min(state.vOffset + page.length, total);
+    document.getElementById("v-meta").textContent =
+      `Showing ${start}-${end} of ${total.toLocaleString()} records`;
+    document.getElementById("v-prev").disabled = state.vOffset <= 0;
+    document.getElementById("v-next").disabled = state.vOffset + state.vLimit >= total;
+
+    if (!page.length) {
+      const tr = el("tr");
+      tr.appendChild(el("td", { colspan: "7", class: "muted" }, "No matching records."));
+      tbody.appendChild(tr);
+      return;
+    }
+
+    for (const r of page) {
+      const tr = el("tr");
+      tr.appendChild(el("td", { class: "mono" }, r.date || "-"));
+      const titleTd = el("td");
+      titleTd.appendChild(el("div", { style: "font-weight:600;" }, r.title));
+      if (r.domain) titleTd.appendChild(el("div", { class: "mono muted" }, r.domain));
+      tr.appendChild(titleTd);
+      tr.appendChild(el("td", {}, r.group_name || "-"));
+      tr.appendChild(el("td", {}, r.sector || "-"));
+      tr.appendChild(el("td", { class: "mono" }, r.data_size || "-"));
+      tr.appendChild(el("td", {}, el("span", { class: "pill unknown" }, r.source)));
+      const noteTd = el("td", { class: "note-cell" });
+      if (r.note) noteTd.appendChild(el("div", {}, r.note));
+      if (r.url) {
+        const urlRow = el("div", { style: "margin-top:4px;display:flex;gap:6px;align-items:center;" });
+        urlRow.appendChild(el("span", { class: "mono" }, r.url.slice(0, 56) + (r.url.length > 56 ? "..." : "")));
+        urlRow.appendChild(copyBtn(r.url, "Copy URL"));
+        noteTd.appendChild(urlRow);
+      }
+      tr.appendChild(noteTd);
+      tbody.appendChild(tr);
+    }
+  }
+
+  document.getElementById("v-q").addEventListener("input", debounce(filterVictims, 150));
+  ["v-sector", "v-source", "v-group"].forEach(id =>
+    document.getElementById(id).addEventListener("change", filterVictims)
+  );
+  document.getElementById("v-prev").addEventListener("click", () => {
+    state.vOffset = Math.max(0, state.vOffset - state.vLimit);
+    renderVictims();
+  });
+  document.getElementById("v-next").addEventListener("click", () => {
+    if (state.vOffset + state.vLimit < state.vFiltered.length) {
+      state.vOffset += state.vLimit;
+      renderVictims();
+    }
+  });
+  document.getElementById("v-export-btn").addEventListener("click", () => {
+    const hdr = ["id", "source", "title", "domain", "group", "sector", "country", "date", "status", "data_size", "url", "tox", "note"];
+    const lines = [hdr.join(",")];
+    for (const r of state.vFiltered) {
+      lines.push([
+        r.id, r.source, r.title, r.domain || "", r.group_name, r.sector, r.country,
+        r.date || "-", r.status, r.data_size || "-", r.url, r.tox, r.note
+      ].map(csvQuote).join(","));
+    }
+    const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "darkwebscan-victims.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  // ── Onions ─────────────────────────────────────────────────────────────
+  function filterOnions() {
+    const q = document.getElementById("o-q").value.trim().toLowerCase();
+    const st = document.getElementById("o-status").value.toLowerCase();
+    state.oFiltered = DB.onions.filter(r => {
+      if (st && (r.reachability || "").toLowerCase() !== st) return false;
+      if (q) {
+        const hay = [r.operator, r.onion_url, r.site_name].map(x => x || "").join(" ").toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+    state.oOffset = 0;
+    renderOnions();
+  }
+
+  function renderOnions() {
+    const tbody = document.getElementById("o-tbody");
+    clear(tbody);
+    const total = state.oFiltered.length;
+    const page = state.oFiltered.slice(state.oOffset, state.oOffset + state.oLimit);
+    const start = total === 0 ? 0 : state.oOffset + 1;
+    const end = Math.min(state.oOffset + page.length, total);
+    document.getElementById("o-meta").textContent =
+      `Showing ${start}-${end} of ${total.toLocaleString()} onions`;
+    document.getElementById("o-prev").disabled = state.oOffset <= 0;
+    document.getElementById("o-next").disabled = state.oOffset + state.oLimit >= total;
+
+    if (!page.length) {
+      const tr = el("tr");
+      tr.appendChild(el("td", { colspan: "6", class: "muted" }, "No matching onions."));
+      tbody.appendChild(tr);
+      return;
+    }
+    for (const r of page) {
+      const tr = el("tr");
+      tr.appendChild(el("td", {}, statusPill(r.reachability)));
+      tr.appendChild(el("td", { class: "mono" }, r.last_checked || "-"));
+      tr.appendChild(el("td", { style: "font-weight:600;" }, r.operator || "-"));
+      tr.appendChild(el("td", { class: "muted" }, r.kind || "-"));
+      tr.appendChild(el("td", { class: "mono" }, r.onion_url));
+      tr.appendChild(el("td", {}, copyBtn(r.onion_url, "Copy")));
+      tbody.appendChild(tr);
+    }
+  }
+
+  function renderChanges() {
+    const tbody = document.getElementById("oc-tbody");
+    clear(tbody);
+    if (!DB.changes.length) {
+      const tr = el("tr");
+      tr.appendChild(el("td", { colspan: "5", class: "muted" }, "No status transitions logged yet."));
+      tbody.appendChild(tr);
+      return;
+    }
+    for (const r of DB.changes) {
+      const tr = el("tr");
+      tr.appendChild(el("td", { class: "mono" }, r.recorded_at));
+      tr.appendChild(el("td", {}, r.operator || "-"));
+      tr.appendChild(el("td", { class: "mono" }, `${r.old_status} -> ${r.new_status}`));
+      tr.appendChild(el("td", { class: "mono" }, r.checked_date || "-"));
+      tr.appendChild(el("td", { class: "mono" }, r.onion_url));
+      tbody.appendChild(tr);
+    }
+  }
+
+  document.getElementById("o-q").addEventListener("input", debounce(filterOnions, 150));
+  document.getElementById("o-status").addEventListener("change", filterOnions);
+  document.getElementById("o-prev").addEventListener("click", () => {
+    state.oOffset = Math.max(0, state.oOffset - state.oLimit);
+    renderOnions();
+  });
+  document.getElementById("o-next").addEventListener("click", () => {
+    if (state.oOffset + state.oLimit < state.oFiltered.length) {
+      state.oOffset += state.oLimit;
+      renderOnions();
+    }
+  });
+
+  // ── Groups ─────────────────────────────────────────────────────────────
+  function filterGroups() {
+    const q = document.getElementById("g-q").value.trim().toLowerCase();
+    const activeOnly = document.getElementById("g-active").checked;
+    state.gFiltered = DB.groups.filter(r => {
+      if (activeOnly && (r.active || "").toLowerCase() !== "yes") return false;
+      if (q) {
+        const hay = [r.group_name, r.site_title].map(x => x || "").join(" ").toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+    state.gOffset = 0;
+    renderGroups();
+  }
+
+  function renderGroups() {
+    const tbody = document.getElementById("g-tbody");
+    clear(tbody);
+    const total = state.gFiltered.length;
+    const page = state.gFiltered.slice(state.gOffset, state.gOffset + state.gLimit);
+    const start = total === 0 ? 0 : state.gOffset + 1;
+    const end = Math.min(state.gOffset + page.length, total);
+    document.getElementById("g-meta").textContent =
+      `Showing ${start}-${end} of ${total.toLocaleString()} groups`;
+    document.getElementById("g-prev").disabled = state.gOffset <= 0;
+    document.getElementById("g-next").disabled = state.gOffset + state.gLimit >= total;
+
+    if (!page.length) {
+      const tr = el("tr");
+      tr.appendChild(el("td", { colspan: "7", class: "muted" }, "No matching groups."));
+      tbody.appendChild(tr);
+      return;
+    }
+    for (const r of page) {
+      const tr = el("tr");
+      tr.appendChild(el("td", { style: "font-weight:600;" }, r.group_name));
+      tr.appendChild(el("td", { class: "muted" }, r.site_title || "-"));
+      tr.appendChild(el("td", {}, r.active || "-"));
+      tr.appendChild(el("td", { class: "mono" }, String(r.victim_count)));
+      tr.appendChild(el("td", { class: "mono" }, String(r.mirrors_up)));
+      tr.appendChild(el("td", { class: "mono" }, r.first_seen || "-"));
+      tr.appendChild(el("td", { class: "mono" }, r.last_seen || "-"));
+      tbody.appendChild(tr);
+    }
+  }
+
+  document.getElementById("g-q").addEventListener("input", debounce(filterGroups, 150));
+  document.getElementById("g-active").addEventListener("change", filterGroups);
+  document.getElementById("g-prev").addEventListener("click", () => {
+    state.gOffset = Math.max(0, state.gOffset - state.gLimit);
+    renderGroups();
+  });
+  document.getElementById("g-next").addEventListener("click", () => {
+    if (state.gOffset + state.gLimit < state.gFiltered.length) {
+      state.gOffset += state.gLimit;
+      renderGroups();
+    }
+  });
+
+  // ── Bootstrap ──────────────────────────────────────────────────────────
+  async function init() {
+    try {
+      const [stats, victims, onions, changes, groups] = await Promise.all([
+        fetchJson("./data/stats.json"),
+        fetchJson("./data/victims.json"),
+        fetchJson("./data/onions.json"),
+        fetchJson("./data/changes.json"),
+        fetchJson("./data/groups.json"),
+      ]);
+      DB.stats = stats;
+      DB.victims = victims;
+      DB.onions = onions;
+      DB.changes = changes;
+      DB.groups = groups;
+
+      const badge = document.getElementById("updated-badge");
+      badge.className = "pill up";
+      badge.textContent = "Updated: " + (stats.generated_at || "unknown");
+
+      document.getElementById("kpi-victims").textContent = stats.victims_total.toLocaleString();
+      document.getElementById("kpi-sources").textContent =
+        (stats.victims_by_source || []).map(x => `${x.source}: ${x.count}`).join(" · ") || "no sources";
+      document.getElementById("kpi-onions-up").textContent = stats.onions_up.toLocaleString();
+      const probeNote = stats.latest_probe_date ? ` · probed ${stats.latest_probe_date}` : "";
+      document.getElementById("kpi-onions-total").textContent =
+        `${stats.onions_total} total (${stats.onions_down} down, ${stats.onions_unknown} unprobed)${probeNote}`;
+      document.getElementById("kpi-groups").textContent = stats.groups_total.toLocaleString();
+      document.getElementById("kpi-groups-active").textContent = `${stats.groups_active} active`;
+      document.getElementById("kpi-flips").textContent = stats.status_transitions.toLocaleString();
+
+      populateSelect("v-sector", "All sectors", (stats.filters && stats.filters.sectors) || []);
+      populateSelect("v-source", "All sources", (stats.filters && stats.filters.sources) || []);
+      populateSelect("v-group", "All groups", (stats.filters && stats.filters.groups) || []);
+
+      state.vFiltered = DB.victims;
+      state.oFiltered = DB.onions;
+      state.gFiltered = DB.groups;
+      renderVictims();
+    } catch (e) {
+      const badge = document.getElementById("updated-badge");
+      badge.className = "pill down";
+      badge.textContent = "Load failed";
+      document.getElementById("v-meta").textContent = "Failed to load data snapshot: " + e.message;
+      showToast("Load error: " + e.message);
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

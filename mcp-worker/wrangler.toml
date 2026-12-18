@@ -1,0 +1,6 @@
+name = "darkwebscan-mcp"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+FEED_BASE_URL = "https://duncanmcqueen.github.io/darkwebscan-feed/data"
